@@ -364,6 +364,8 @@ set( MISC_FILES
     Misc/URLInterceptor.h
     Misc/URLSchemeHandler.cpp
     Misc/URLSchemeHandler.h
+    Misc/ImagePreviewService.cpp
+    Misc/ImagePreviewService.h
     Misc/Utility.cpp
     Misc/Utility.h
     Misc/SearchUtils.cpp
@@ -510,6 +512,8 @@ set( MAINUI_FILES
     MainUI/FindReplace.h
     MainUI/BookBrowser.cpp
     MainUI/BookBrowser.h
+    MainUI/BookBrowserTreeView.cpp
+    MainUI/BookBrowserTreeView.h
     MainUI/ClipsWindow.cpp
     MainUI/ClipsWindow.h
     MainUI/PreviewWindow.cpp

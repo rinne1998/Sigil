@@ -49,6 +49,7 @@
 #include "Dialogs/EditRO.h"
 #include "Importers/ImportHTML.h"
 #include "MainUI/BookBrowser.h"
+#include "MainUI/BookBrowserTreeView.h"
 #include "MainUI/MainWindow.h"
 #include "MainUI/OPFModel.h"
 #include "Misc/FilenameDelegate.h"
@@ -85,7 +86,7 @@ BookBrowser::BookBrowser(QWidget *parent)
     :
     QDockWidget(tr("Book Browser"), parent),
     m_Book(NULL),
-    m_TreeView(new QTreeView(this)),
+    m_TreeView(new BookBrowserTreeView(this)),
     m_OPFModel(new OPFModel(this)),
     m_ContextMenu(new QMenu(this)),
     m_FontObfuscationContextMenu(new QMenu(this)),
@@ -95,6 +96,14 @@ BookBrowser::BookBrowser(QWidget *parent)
     m_RenamedResource(NULL),
     m_MovedResource(NULL)
 {
+    auto *tree_view = static_cast<BookBrowserTreeView *>(m_TreeView);
+    tree_view->setResourceResolver([this](const QModelIndex &index) -> Resource * {
+        if (!index.isValid() || m_Book.isNull()) {
+            return nullptr;
+        }
+        const QString identifier = index.data(Qt::UserRole + 1).toString();
+        return identifier.isEmpty() ? nullptr : m_Book->GetFolderKeeper()->GetResourceByIdentifier(identifier);
+    });
     m_FontObfuscationContextMenu->setTitle(tr("Font Obfuscation"));
     m_OpenWithContextMenu->setTitle(tr("Open With") + "...");
     setWidget(m_TreeView);
