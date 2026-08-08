@@ -29,6 +29,7 @@
  * THE SOFTWARE.
  */
 
+#include <algorithm>
 #include <cmath>
 #include <QTransform>
 #include <QDebug>
@@ -43,6 +44,13 @@
 
 static const QString SETTINGS_GROUP = "adjust_image";
 static QStringList SAVE_QUALITY_MEDIATYPES = QStringList() << "image/jpeg" << "image/webp" << "image/avif" << "image/jxl";
+static const double MIN_IMAGE_ZOOM = 0.10;
+static const double MAX_IMAGE_ZOOM = 3.0;
+
+static double clampImageZoom(double factor)
+{
+    return std::clamp(factor, MIN_IMAGE_ZOOM, MAX_IMAGE_ZOOM);
+}
 
 AdjustImage::AdjustImage(const QString filepath, const QString& mediatype,  QWidget *parent) :
     QWidget(parent),
@@ -247,27 +255,36 @@ void AdjustImage::resizeImage(int targetW, int targetH)
 
 void AdjustImage::scaleImageBy(double factor)
 {
-    m_scaleFactor *= factor;
+    double old_scale_factor = m_scaleFactor;
+    m_scaleFactor = clampImageZoom(m_scaleFactor * factor);
     m_imageLabel->resize(m_scaleFactor * m_imageLabel->pixmap().size());
 
-    adjustScrollBar(m_scrollArea->horizontalScrollBar(), factor);
-    adjustScrollBar(m_scrollArea->verticalScrollBar(), factor);
+    // scroll bars expect the ratio of the new scale to the old one
+    double scroll_factor = old_scale_factor > 0.0 ? m_scaleFactor / old_scale_factor : 1.0;
+    adjustScrollBar(m_scrollArea->horizontalScrollBar(), scroll_factor);
+    adjustScrollBar(m_scrollArea->verticalScrollBar(), scroll_factor);
 
-    ui->actionZoomIn->setEnabled(m_scaleFactor < 3.0);
-    ui->actionZoomOut->setEnabled(m_scaleFactor > 0.333);
+    updateZoomActions();
     emit InternalZoomFactorChanged(m_scaleFactor);
 }
 
 void AdjustImage::scaleImageUsing(double factor)
 {
-    m_scaleFactor = factor;
+    double old_scale_factor = m_scaleFactor;
+    m_scaleFactor = clampImageZoom(factor);
     m_imageLabel->resize(m_scaleFactor * m_imageLabel->pixmap().size());
 
-    adjustScrollBar(m_scrollArea->horizontalScrollBar(), factor);
-    adjustScrollBar(m_scrollArea->verticalScrollBar(), factor);
+    double scroll_factor = old_scale_factor > 0.0 ? m_scaleFactor / old_scale_factor : 1.0;
+    adjustScrollBar(m_scrollArea->horizontalScrollBar(), scroll_factor);
+    adjustScrollBar(m_scrollArea->verticalScrollBar(), scroll_factor);
 
-    ui->actionZoomIn->setEnabled(m_scaleFactor < 3.0);
-    ui->actionZoomOut->setEnabled(m_scaleFactor > 0.333);
+    updateZoomActions();
+}
+
+void AdjustImage::updateZoomActions()
+{
+    ui->actionZoomIn->setEnabled(m_scaleFactor < MAX_IMAGE_ZOOM);
+    ui->actionZoomOut->setEnabled(m_scaleFactor > MIN_IMAGE_ZOOM);
 }
 
 
@@ -278,9 +295,13 @@ void AdjustImage::updateActions(bool updateTo)
     ui->actionRotateLeft->setEnabled(updateTo);
     ui->actionRotateRight->setEnabled(updateTo);
     ui->actionSave->setEnabled(updateTo);
-    ui->actionZoomIn->setEnabled(updateTo);
-    ui->actionZoomOut->setEnabled(updateTo);
     ui->actionZoomToFit->setEnabled(updateTo);
+    if (updateTo) {
+        updateZoomActions();
+    } else {
+        ui->actionZoomIn->setEnabled(false);
+        ui->actionZoomOut->setEnabled(false);
+    }
 }
 
 
@@ -481,6 +502,11 @@ void AdjustImage::doZoomToFit()
     QSize windowSize = m_scrollArea->viewport()->size();
     QSize labelSize = m_imageLabel->pixmap().size();
 
+    // nothing to fit if either size is empty
+    if (windowSize.isEmpty() || labelSize.isEmpty()) {
+        return;
+    }
+
     double imageRatio = double(labelSize.height()) / labelSize.width();
     double scaleTo;
 
@@ -489,8 +515,19 @@ void AdjustImage::doZoomToFit()
     } else {
         scaleTo = double(windowSize.width()) / labelSize.width();
     }
-    double scaleBy = scaleTo / m_scaleFactor;
-    scaleImageBy(scaleBy);
+
+    // fit is meant to show the entire image so it is not subject to the
+    // normal zoom limits
+    double old_scale_factor = m_scaleFactor;
+    m_scaleFactor = scaleTo;
+    m_imageLabel->resize(m_scaleFactor * m_imageLabel->pixmap().size());
+
+    double scroll_factor = old_scale_factor > 0.0 ? m_scaleFactor / old_scale_factor : 1.0;
+    adjustScrollBar(m_scrollArea->horizontalScrollBar(), scroll_factor);
+    adjustScrollBar(m_scrollArea->verticalScrollBar(), scroll_factor);
+
+    updateZoomActions();
+    emit InternalZoomFactorChanged(m_scaleFactor);
 }
 
 
