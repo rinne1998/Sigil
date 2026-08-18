@@ -176,10 +176,13 @@ class MetadataProcessor(object):
         for mentry in self.refines:
             (rname, rcontent, rattr) = mentry
             rid = rattr.get("id",None)
-            tid = rattr["refines"]
-            prop = rattr["property"]
+            tid = rattr.get("refines")
+            prop = rattr.get("property")
             scheme = rattr.get("scheme", None)
             propval = rcontent
+            if not tid or not prop:
+                self.other.append(mentry)
+                continue
             if tid.startswith("#"):
                 tid = tid[1:]
                 if tid in self.id2rec:
@@ -188,7 +191,8 @@ class MetadataProcessor(object):
                     dattr[prop] = propval
                     if scheme is not None:
                         dattr["scheme"] = scheme
-                    if prop == "alternate-script":
+                    # xml:lang is optional on alternate-script refinements
+                    if prop == "alternate-script" and "xml:lang" in rattr:
                         dattr["altlang"] = rattr["xml:lang"]
                     self.rec[pos] = (dname, dcontent, dattr)
                     if rid is not None:
